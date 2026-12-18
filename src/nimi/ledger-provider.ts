@@ -7,7 +7,7 @@ import {
 import {
     getLocalIntegrationProvider,
     type NimiAppIntegrationProvider,
-    type NimiIntegrationOperation,
+    type NimiIntegrationProviderOperation,
 } from '@nimiplatform/sdk/app';
 
 export const EZBOOKKEEPING_LEDGER_INTEGRATION_ID = 'io.github.nimiplatform.ezbookkeeping.ledger.v1';
@@ -107,7 +107,7 @@ const RECORD_TRANSACTION_OUTPUT_SCHEMA = JSON.stringify({
     required: ['ok', 'recordedAt', 'type', 'amount', 'currency', 'accountId', 'accountName', 'categoryName', 'comment'],
 });
 
-export const EZBOOKKEEPING_LEDGER_OPERATIONS: readonly NimiIntegrationOperation[] = Object.freeze([
+export const EZBOOKKEEPING_LEDGER_OPERATIONS: readonly NimiIntegrationProviderOperation[] = Object.freeze([
     {
         name: 'ledger.list_accounts',
         displayName: 'List personal bookkeeping accounts',
