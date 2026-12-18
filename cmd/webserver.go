@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"fmt"
+	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -102,6 +104,11 @@ func startWebServer(c *core.CliContext) error {
 
 	router := gin.New()
 	router.Use(bindMiddleware(middlewares.Recovery, config))
+
+	nimiHostKey := os.Getenv("EZBOOKKEEPING_NIMI_HOST_KEY")
+	if nimiHostKey != "" {
+		router.Use(api.NimiHostKeyMiddleware(nimiHostKey))
+	}
 
 	err = router.SetTrustedProxies(config.TrustedProxyTextualIPs)
 
@@ -277,6 +284,10 @@ func startWebServer(c *core.CliContext) error {
 	{
 		if config.EnableInternalAuth {
 			apiRoute.POST("/authorize.json", bindApiWithTokenUpdate(api.Authorizations.AuthorizeHandler, config))
+		}
+
+		if nimiHostKey != "" {
+			apiRoute.POST("/nimi/local_session.json", bindApiWithTokenUpdate(api.Authorizations.LocalSessionHandler, config))
 		}
 
 		if config.EnableInternalAuth && config.EnableTwoFactor {
@@ -526,8 +537,16 @@ func startWebServer(c *core.CliContext) error {
 		log.BootInfof(c, "[webserver.startWebServer] will run at socks:%s", config.UnixSocketPath)
 		err = router.RunUnix(config.UnixSocketPath)
 	} else if config.Protocol == settings.SCHEME_HTTP {
-		log.BootInfof(c, "[webserver.startWebServer] will run at http://%s", listenAddr)
-		err = router.Run(listenAddr)
+		var ln net.Listener
+		ln, err = net.Listen("tcp", listenAddr)
+		if err == nil {
+			boundPort := ln.Addr().(*net.TCPAddr).Port
+			log.BootInfof(c, "[webserver.startWebServer] will run at http://%s", ln.Addr().String())
+			if os.Getenv("EZBOOKKEEPING_NIMI_READY_STDOUT") == "1" {
+				fmt.Fprintf(os.Stdout, "__NIMI_EZBOOKKEEPING_READY__={\"ready\":%d}\n", boundPort)
+			}
+			err = http.Serve(ln, router)
+		}
 	} else if config.Protocol == settings.SCHEME_HTTPS {
 		log.BootInfof(c, "[webserver.startWebServer] will run at https://%s", listenAddr)
 		err = router.RunTLS(listenAddr, config.CertFile, config.CertKeyFile)

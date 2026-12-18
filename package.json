@@ -2,24 +2,46 @@
   "name": "ezbookkeeping",
   "version": "2.3.0",
   "private": true,
+  "type": "module",
+  "description": "Local-first personal bookkeeping app with embedded Go + SQLite ledger and Nimi AI Bookkeeping Copilot",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mayswind/ezbookkeeping.git"
+    "url": "git+https://github.com/nimiplatform/ezbookkeeping.git"
   },
-  "author": "MaysWind <i@mayswind.net>",
+  "author": "MaysWind <i@mayswind.net>; Nimi adaptation contributors",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/mayswind/ezbookkeeping/issues"
+    "url": "https://github.com/nimiplatform/ezbookkeeping/issues"
   },
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24.24.0 <25.0.0"
+  },
+  "main": "dist-electron/main.js",
   "scripts": {
+    "dev": "nimi-app dev --shell electron",
+    "dev:shell": "nimi-app dev",
+    "dev:electron": "nimi-app dev --shell electron",
+    "dev:renderer": "vite --host 127.0.0.1 --port 4425 --strictPort",
     "serve": "cross-env NODE_ENV=development vite",
     "build": "cross-env NODE_ENV=production vite build",
+    "build:backend": "node scripts/build-go-backend.mjs",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs && node scripts/build-go-backend.mjs",
+    "build:electron:production": "node scripts/clean-electron-production.mjs && corepack pnpm run build && corepack pnpm run build:electron && node scripts/package-electron-production.mjs",
     "serve:dist": "vite preview",
     "lint": "vue-tsc --noEmit && eslint . --fix",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:app": "vitest run src/nimi tests/nimi",
+    "check": "nimi-app check",
+    "sync": "nimi-app sync",
+    "pack": "nimi-app pack",
+    "postinstall": "install-electron --no"
   },
   "dependencies": {
     "@mdi/js": "7.4.47",
+    "@nimiplatform/app-shell": "^0.26.0",
+    "@nimiplatform/kit": "^0.26.0",
+    "@nimiplatform/sdk": "^0.26.0",
     "@vuepic/vue-datepicker": "14.0.0",
     "axios": "1.21.0",
     "cbor-js": "0.1.0",
@@ -51,31 +73,38 @@
     "vuetify": "4.3.1"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.0",
     "@jest/globals": "30.5.2",
+    "@nimiplatform/app-tools": "^0.17.0",
+    "@nimiplatform/nimi-coding": "0.7.1",
     "@tsconfig/node26": "26.0.1",
     "@types/cbor-js": "0.1.1",
     "@types/crypto-js": "4.2.2",
     "@types/git-rev-sync": "2.0.2",
-    "@types/node": "26.6.6",
+    "@types/node": "24.19.2",
     "@types/ua-parser-js": "0.7.39",
     "@vitejs/plugin-vue": "6.0.10",
     "@vue/eslint-config-typescript": "14.9.0",
     "@vue/tsconfig": "0.9.1",
     "cross-env": "10.1.0",
+    "electron": "45.7.0",
+    "esbuild": "^0.28.2",
     "eslint": "10.14.0",
     "eslint-plugin-vue": "10.12.0",
     "git-rev-sync": "3.0.2",
+    "pngjs": "^7.0.0",
     "postcss-preset-env": "11.6.2",
     "sass": "1.107.1",
     "terser": "5.51.2",
     "ts-node": "10.9.2",
     "typescript": "6.0.3",
-    "vite": "8.3.5",
+    "vite": "8.3.8",
     "vite-plugin-checker": "0.14.5",
     "vite-plugin-pwa": "2.0.0",
     "vite-plugin-vuetify": "2.1.3",
     "vitest": "5.0.5",
-    "vue-tsc": "3.3.14"
+    "vue-tsc": "3.3.14",
+    "yaml": "^2.9.1"
   },
   "browserslist": [
     "last 5 Chrome versions",

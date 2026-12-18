@@ -26,7 +26,6 @@
 import { ref, computed, watch, onMounted } from 'vue';
 
 import { useTheme } from 'vuetify';
-import { register } from 'register-service-worker';
 
 import { useI18n } from '@/locales/helpers.ts';
 
@@ -41,7 +40,6 @@ import { APPLICATION_LOGO_PATH } from '@/consts/asset.ts';
 import { ThemeType } from '@/core/theme.ts';
 
 import { isObject, isString } from '@/lib/common.ts';
-import { isProduction } from '@/lib/version.ts';
 import { initMapProvider } from '@/lib/map/index.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { updateMapCacheExpiration, updateTransactionPictureCacheExpiration } from '@/lib/cache.ts';
@@ -213,14 +211,6 @@ if (isUserLogined() && initialRoutePath !== '/verify_email' && initialRoutePath 
             logger.error('failed to refresh token', error);
         });
     }
-}
-
-if (isProduction()) {
-    register('./sw.js', {
-        registrationOptions: {
-            scope: './'
-        }
-    });
 }
 </script>
 

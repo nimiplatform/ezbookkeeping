@@ -140,6 +140,13 @@ node_modules/
 
 # Node.js Build Target
 dist/
+dist-electron/
+dist-electron-package/
+dist-web/
+**/.vite/
+.nimi/local/
+*.nimiapp
+
 
 # Visual Studio Code
 .vscode/

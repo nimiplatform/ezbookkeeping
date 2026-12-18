@@ -1,0 +1,83 @@
+schema_version: 2
+manifest_role: submitted-input
+profile: standalone
+app_id: io.github.nimiplatform.ezbookkeeping
+public_slug: ezbookkeeping
+carriers:
+  - native
+surface_tone: auto
+access_mode: guest-preview
+locales:
+  en:
+    display_name: ezBookkeeping
+    summary: Local-first personal bookkeeping with an embedded Go and SQLite ledger, plus an on-demand Nimi AI Bookkeeping Copilot for natural-language entries, receipt OCR, and spending insights.
+  zh:
+    display_name: ezBookkeeping 个人记账本
+    summary: 本地优先的轻量个人财务记账应用，内置 Go 与 SQLite 账本引擎，并按需提供 Nimi AI 记账助手，支持自然语言入账、票据 OCR 识别与月度收支分析。
+app_access:
+  - runtime.consume
+ai_slots:
+  - slot_id: advisor
+    capability_contract: text.generate
+    label: AI Bookkeeping Copilot
+    description: Parses natural-language expenses, income, or transfers into structured transaction drafts matched to your accounts and categories, and generates grounded monthly spending insights.
+    required: true
+  - slot_id: ocr
+    capability_contract: document.ocr
+    label: Receipt OCR Extractor
+    description: Optional document OCR model that extracts merchant, date, and amount text from a local receipt image for review before creating a transaction.
+    required: false
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: Electron userData within the Nimi host profile (ledger/ezbookkeeping.db)
+      purpose: Local SQLite personal bookkeeping database, accounts, categories, transactions, and preferences
+      expected_size_band: A few MB to hundreds of MB depending on transaction history
+    - path_pattern: Electron userData within the Nimi host profile (ledger/storage/)
+      purpose: Local transaction receipt images, custom icons, and ledger logs
+      expected_size_band: A few MB to several GB depending on attached receipt photos
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:4425
+    host_source_directory: src-electron
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build:electron:production
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/ezbookkeeping-nimi-shell-win32-x64
+      runtime_entry: payload/ezbookkeeping-nimi-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/ezbookkeeping-nimi-shell-darwin-arm64
+      runtime_entry: payload/ezbookkeeping-nimi-shell.app/Contents/MacOS/ezbookkeeping-nimi-shell
+      build_command: pnpm run build:electron:production
+safety_profile:
+  intended_audience: general
+  content_descriptors: []
+  ai:
+    direct_interaction: true
+    interaction_notice: present
+    risk_features: []
+    subject_notice: not-applicable
+    outputs:
+      - modality: text
+        exposure: in-app-only
+        publication_control: not-applicable
+        in_product_notice: present
+        export_visible_marking: not-applicable
+        machine_readable_marking: absent
+  data_practices:
+    publisher_direct_external_network: false
+    telemetry: []
+    third_party_account: none
+    user_content_sharing: none
+    commercial_features: []
+    sensitive_data_categories: [financial]
+  high_impact_decision_uses: []
+metadata:
+  icon: public/img/ezbookkeeping-512.png
+  author: MaysWind and ezBookkeeping contributors; Nimi adaptation contributors
+  homepage_url: https://github.com/nimiplatform/ezbookkeeping
+  support_url: https://github.com/nimiplatform/ezbookkeeping/issues

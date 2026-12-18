@@ -1,4 +1,7 @@
 # ezBookkeeping
+
+> **Nimi Desktop Adaptation**: Adapted from upstream [mayswind/ezbookkeeping](https://github.com/mayswind/ezbookkeeping) (MIT License, baseline commit `80bd5626cbcb2e596504313fc00eae52e6f1d3ac`) for Nimi (`carriers: [native]`, `app_id: io.github.nimiplatform.ezbookkeeping`). Runs a pure-Go CGO-free SQLite companion binary bound to the Nimi-assigned Electron profile directory with single-user local ledger provisioning and an on-demand Nimi AI Bookkeeping Copilot (`advisor` text slot + optional `ocr` receipt slot).
+
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/mayswind/ezbookkeeping/blob/master/LICENSE)
 [![Latest Release](https://img.shields.io/github/release/mayswind/ezbookkeeping.svg?style=flat)](https://github.com/mayswind/ezbookkeeping/releases)
 [![Latest Build](https://img.shields.io/github/actions/workflow/status/mayswind/ezbookkeeping/build-snapshot.yml?branch=main)](https://github.com/mayswind/ezbookkeeping/actions)

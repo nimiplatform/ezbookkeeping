@@ -97,15 +97,17 @@
                                         <v-tooltip activator="parent">{{ tt('Add Transaction') }}</v-tooltip>
                                     </v-btn>
                                 </router-link>
+
+                                <v-btn class="top-navigation-button ms-2" color="primary" density="comfortable" variant="tonal"
+                                       data-testid="nimi-bk-assistant-btn"
+                                       aria-label="AI Bookkeeping Copilot" :icon="true"
+                                       @click="showCopilotDialog = true">
+                                    <v-icon :icon="mdiAutoFix" size="22" />
+                                    <v-tooltip activator="parent">AI Bookkeeping Copilot</v-tooltip>
+                                </v-btn>
                             </slot>
                         </div>
                         <v-spacer />
-                        <v-btn class="ms-2" color="primary" variant="text" density="comfortable"
-                               :aria-label="tt('Use on Mobile Device')" :icon="true"
-                               @click="showMobileQrCode = true">
-                            <v-icon :icon="mdiCellphone" size="24" />
-                            <v-tooltip activator="parent">{{ tt('Use on Mobile Device') }}</v-tooltip>
-                        </v-btn>
                         <v-btn class="ms-2" color="primary" variant="text" density="comfortable"
                                :aria-label="tt('Theme')" :icon="true"
                                @click="(currentTheme === 'light' ? currentTheme = 'dark' : (currentTheme === 'dark' ? currentTheme = 'auto' : currentTheme = 'light'))">
@@ -172,13 +174,14 @@
             <v-progress-circular indeterminate></v-progress-circular>
         </v-overlay>
 
-        <switch-to-mobile-dialog v-model:show="showMobileQrCode" />
         <about-dialog v-model:show="showAboutDialog" />
+        <BookkeepingCopilotDialog v-model:show="showCopilotDialog" />
     </div>
 </template>
 
 <script setup lang="ts">
 import AboutDialog from '@/views/desktop/common/dialogs/AboutDialog.vue';
+import BookkeepingCopilotDialog from '@/nimi/NimiBookkeepingCopilotDialog.vue';
 
 import { ref, computed } from 'vue';
 
@@ -210,7 +213,7 @@ import {
     mdiCompass,
     mdiCompassOutline,
     mdiPlus,
-    mdiCellphone,
+    mdiAutoFix,
     mdiThemeLightDark,
     mdiWeatherSunny,
     mdiWeatherNight,
@@ -241,8 +244,8 @@ const desktopPageStore = useDesktopPageStore();
 const logouting = ref<boolean>(false);
 const showVerticalOverlayMenu = ref<boolean>(false);
 const showLoading = ref<boolean>(false);
-const showMobileQrCode = ref<boolean>(false);
 const showAboutDialog = ref<boolean>(false);
+const showCopilotDialog = ref<boolean>(false);
 
 const currentNickName = computed<string>(() => userStore.currentUserNickname || tt('User'));
 const currentUserAvatar = computed<string | null>(() => userStore.currentUserAvatar);

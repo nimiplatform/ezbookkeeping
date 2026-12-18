@@ -5,12 +5,12 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 	_ "github.com/lib/pq"
-	_ "github.com/mattn/go-sqlite3"
 	"xorm.io/xorm"
 
 	"github.com/mayswind/ezbookkeeping/pkg/errs"
@@ -65,6 +65,10 @@ func initializeDatabase(dbConfig *settings.DatabaseConfig) (*XOrmDatabase, error
 	var err error
 
 	if dbConfig.DatabaseType == settings.Sqlite3DbType {
+		if err = os.MkdirAll(filepath.Dir(dbConfig.DatabasePath), 0o700); err != nil {
+			return nil, err
+		}
+
 		if _, err = os.Stat(dbConfig.DatabasePath); err != nil {
 			file, err := os.Create(dbConfig.DatabasePath)
 
@@ -144,5 +148,5 @@ func getPostgresConnectionString(dbConfig *settings.DatabaseConfig) (string, err
 }
 
 func getSqlite3ConnectionString(dbConfig *settings.DatabaseConfig) (string, error) {
-	return fmt.Sprintf("file:%s?cache=shared&mode=rwc", dbConfig.DatabasePath), nil
+	return fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)", filepath.ToSlash(dbConfig.DatabasePath)), nil
 }

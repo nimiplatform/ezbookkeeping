@@ -127,6 +127,12 @@
                                             {{ tt('Log In') }}
                                             <v-progress-circular indeterminate size="22" class="ms-2" v-if="loggingInByPassword"></v-progress-circular>
                                         </v-btn>
+                                        <v-btn block class="mt-3" variant="tonal" color="primary"
+                                               :loading="openingLocalLedger"
+                                               :disabled="loggingInByPassword || loggingInByOAuth2 || verifying"
+                                               @click="openLocalPersonalLedger" v-if="!show2faInput">
+                                            Open Personal Ledger
+                                        </v-btn>
                                         <v-btn block :disabled="twoFAInputIsEmpty || loggingInByPassword || loggingInByOAuth2 || verifying"
                                                @click="verify" v-else-if="isInternalAuthEnabled() && show2faInput">
                                             {{ tt('Continue') }}
@@ -203,6 +209,9 @@ import { useLoginPageBase } from '@/views/base/LoginPageBase.ts';
 
 import { useRootStore } from '@/stores/index.ts';
 import { useDesktopPageStore } from '@/stores/desktopPage.ts';
+import { useUserStore } from '@/stores/user.ts';
+import { ensureLocalPersonalSession } from '@/nimi/local-session.ts';
+import { getCurrentUserInfo } from '@/lib/userstate.ts';
 
 import { APPLICATION_LOGO_PATH } from '@/consts/asset.ts';
 import { KnownErrorCode } from '@/consts/api.ts';
@@ -227,6 +236,26 @@ const { tt } = useI18n();
 
 const rootStore = useRootStore();
 const desktopPageStore = useDesktopPageStore();
+const userStore = useUserStore();
+const openingLocalLedger = ref<boolean>(false);
+
+async function openLocalPersonalLedger(): Promise<void> {
+    openingLocalLedger.value = true;
+    try {
+        const result = await ensureLocalPersonalSession();
+        if (result.ready) {
+            const info = getCurrentUserInfo();
+            if (info) {
+                userStore.storeUserBasicInfo(info);
+            }
+            await router.replace('/');
+        } else {
+            desktopPageStore.addErrorToast('Local ledger service is unavailable');
+        }
+    } finally {
+        openingLocalLedger.value = false;
+    }
+}
 
 const {
     version,
