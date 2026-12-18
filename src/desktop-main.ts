@@ -149,6 +149,7 @@ import '@/styles/desktop/amount-color.scss';
 import App from './DesktopApp.vue';
 import { initNimiShellForNativeRenderer } from '@/nimi/shell-bootstrap.ts';
 import { ensureLocalPersonalSession } from '@/nimi/local-session.ts';
+import { startEzBookkeepingPiniaIntegrationProvider } from '@/nimi/ledger-provider-bridge.ts';
 
 initNimiShellForNativeRenderer();
 
@@ -637,4 +638,5 @@ void ensureLocalPersonalSession().finally(() => {
     app.directive('TextFieldAutoWidth', TextFieldAutoWidth);
 
     app.mount('#app');
+    startEzBookkeepingPiniaIntegrationProvider(pinia);
 });

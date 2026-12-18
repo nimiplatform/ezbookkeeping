@@ -16,6 +16,7 @@ locales:
     summary: 本地优先的轻量个人财务记账应用，内置 Go 与 SQLite 账本引擎，并按需提供 Nimi AI 记账助手，支持自然语言入账、票据 OCR 识别与月度收支分析。
 app_access:
   - runtime.consume
+  - integration.provide
 ai_slots:
   - slot_id: advisor
     capability_contract: text.generate
