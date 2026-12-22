@@ -98,6 +98,15 @@
 
                 <v-sheet v-if="mode === 'entry' && editableDraft" border rounded class="pa-3">
                     <div class="text-subtitle-2 font-weight-medium mb-3">Review Transaction Draft</div>
+                    <v-alert
+                        v-if="editableDraft.fromExamplePrompt"
+                        type="warning"
+                        variant="tonal"
+                        density="compact"
+                        class="mb-3"
+                    >
+                        Sample prompt example — update the amount, date, or memo to your real transaction before saving to your personal ledger.
+                    </v-alert>
                     <v-row dense>
                         <v-col cols="12" sm="4">
                             <v-select
@@ -246,6 +255,8 @@ import {
 } from './copilot.ts';
 
 interface EditableDraftState {
+    confirmationId: string;
+    fromExamplePrompt: boolean;
     type: DraftTransactionKind;
     amount: number;
     currency: string;
@@ -283,6 +294,8 @@ const destinationAccountId = ref<string>('');
 const receiptInputRef = ref<HTMLInputElement | null>(null);
 
 let activeAbortController: AbortController | null = null;
+let savingInFlight = false;
+const committedConfirmationIds = new Set<string>();
 
 const showState = computed<boolean>({
     get: () => props.show,
@@ -532,7 +545,10 @@ async function runCopilot(): Promise<void> {
 
         outputText.value = result.text;
         if (mode.value === 'entry' && result.draft) {
+            const isVerbatimExample = entryExamples.some((example) => example.trim() === text);
             editableDraft.value = {
+                confirmationId: generateRandomUUID(),
+                fromExamplePrompt: isVerbatimExample,
                 type: result.draft.type,
                 amount: result.draft.amount,
                 currency: result.draft.currency,
@@ -624,8 +640,10 @@ function toTransactionUnixSeconds(isoDate: string): number {
 
 async function applyDraftToLedger(): Promise<void> {
     const draft = editableDraft.value;
-    if (!draft || !canApplyDraft.value) return;
+    if (!draft || !canApplyDraft.value || savingInFlight) return;
+    if (committedConfirmationIds.has(draft.confirmationId)) return;
 
+    savingInFlight = true;
     saving.value = true;
     errorMessage.value = '';
 
@@ -644,7 +662,7 @@ async function applyDraftToLedger(): Promise<void> {
         tx.setCategoryId(draft.categoryId);
         tx.sourceAccountId = draft.accountId;
         tx.sourceAmount = minorAmount;
-        tx.comment = draft.comment.trim();
+        tx.comment = draft.comment.trim().slice(0, 255);
 
         if (txType === TransactionType.Transfer) {
             tx.destinationAccountId = destinationAccountId.value || draft.accountId;
@@ -655,8 +673,11 @@ async function applyDraftToLedger(): Promise<void> {
             transaction: tx,
             defaultCurrency: userStore.currentUserDefaultCurrency || draft.currency || 'USD',
             isEdit: false,
-            clientSessionId: generateRandomUUID(),
+            clientSessionId: draft.confirmationId,
         });
+
+        committedConfirmationIds.add(draft.confirmationId);
+        editableDraft.value = null;
 
         await Promise.all([
             accountsStore.loadAllAccounts({ force: true }).catch(() => undefined),
@@ -673,6 +694,7 @@ async function applyDraftToLedger(): Promise<void> {
             errorMessage.value = 'Unable to save transaction to ledger.';
         }
     } finally {
+        savingInFlight = false;
         saving.value = false;
     }
 }

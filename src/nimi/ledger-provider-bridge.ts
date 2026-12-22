@@ -13,6 +13,7 @@ import { getBrowserTimezoneName, getCurrentUnixTime, getTimezoneOffsetMinutes } 
 import { getTimeZone } from '@/lib/settings.ts';
 import {
     attachEzBookkeepingIntegrationProvider,
+    deriveHandoffClientSessionId,
     type LedgerAccountInfo,
     type LedgerProviderBackend,
     type RecordLedgerTransactionInput,
@@ -29,8 +30,8 @@ function parseDateToUnixSeconds(dateStr?: string): number {
     return getCurrentUnixTime();
 }
 
-export function startEzBookkeepingPiniaIntegrationProvider(pinia: Pinia): () => void {
-    const backend: LedgerProviderBackend = {
+export function createEzBookkeepingPiniaLedgerBackend(pinia: Pinia): LedgerProviderBackend {
+    return {
         async listAccounts(): Promise<readonly LedgerAccountInfo[]> {
             const accountsStore = useAccountsStore(pinia);
             const userStore = useUserStore(pinia);
@@ -46,6 +47,10 @@ export function startEzBookkeepingPiniaIntegrationProvider(pinia: Pinia): () => 
         async recordTransaction(
             input: RecordLedgerTransactionInput,
         ): Promise<RecordLedgerTransactionOutput> {
+            if (input.dataOrigin === 'sample') {
+                throw new Error('LEDGER_SAMPLE_DATA_REJECTED');
+            }
+
             const accountsStore = useAccountsStore(pinia);
             const categoriesStore = useTransactionCategoriesStore(pinia);
             const transactionsStore = useTransactionsStore(pinia);
@@ -59,10 +64,17 @@ export function startEzBookkeepingPiniaIntegrationProvider(pinia: Pinia): () => 
             ]);
 
             const accounts = accountsStore.allVisiblePlainAccounts;
-            const chosenAccount =
-                (input.accountId ? accounts.find((a) => a.id === input.accountId) : undefined)
-                ?? accounts.find((a) => (a.currency || '').toUpperCase() === input.currency.toUpperCase())
-                ?? accounts[0];
+            let chosenAccount;
+            if (input.accountId) {
+                chosenAccount = accounts.find((a) => a.id === input.accountId);
+                if (!chosenAccount) {
+                    throw new Error('LEDGER_ACCOUNT_NOT_FOUND');
+                }
+            } else {
+                chosenAccount =
+                    accounts.find((a) => (a.currency || '').toUpperCase() === input.currency.toUpperCase())
+                    ?? accounts[0];
+            }
             if (!chosenAccount) {
                 throw new Error('LEDGER_NO_ACCOUNT');
             }
@@ -71,13 +83,28 @@ export function startEzBookkeepingPiniaIntegrationProvider(pinia: Pinia): () => 
             const primaries = categoriesStore.allTransactionCategories[catType] ?? [];
             let chosenCategoryId = '';
             let chosenCategoryName = input.type === 'income' ? 'Income' : 'Expense';
-            for (const primary of primaries) {
-                if (primary.hidden) continue;
-                const sub = primary.subCategories?.find((s) => !s.hidden);
-                if (sub) {
-                    chosenCategoryId = sub.id;
-                    chosenCategoryName = `${primary.name} / ${sub.name}`;
-                    break;
+            if (input.categoryId) {
+                for (const primary of primaries) {
+                    if (primary.hidden) continue;
+                    const sub = primary.subCategories?.find((s) => !s.hidden && s.id === input.categoryId);
+                    if (sub) {
+                        chosenCategoryId = sub.id;
+                        chosenCategoryName = `${primary.name} / ${sub.name}`;
+                        break;
+                    }
+                }
+                if (!chosenCategoryId) {
+                    throw new Error('LEDGER_CATEGORY_NOT_FOUND');
+                }
+            } else {
+                for (const primary of primaries) {
+                    if (primary.hidden) continue;
+                    const sub = primary.subCategories?.find((s) => !s.hidden);
+                    if (sub) {
+                        chosenCategoryId = sub.id;
+                        chosenCategoryName = `${primary.name} / ${sub.name}`;
+                        break;
+                    }
                 }
             }
             if (!chosenCategoryId) {
@@ -94,15 +121,20 @@ export function startEzBookkeepingPiniaIntegrationProvider(pinia: Pinia): () => 
             tx.setCategoryId(chosenCategoryId);
             tx.sourceAccountId = chosenAccount.id;
             tx.sourceAmount = minorAmount;
-            tx.comment = input.sourceApp
+            const rawComment = input.sourceApp
                 ? `[${input.sourceApp}] ${input.comment}`
                 : input.comment;
+            tx.comment = rawComment.slice(0, 255);
 
-            await transactionsStore.saveTransaction({
+            const clientSessionId = input.idempotencyKey
+                ? deriveHandoffClientSessionId(input.idempotencyKey)
+                : generateRandomUUID();
+
+            const savedTx = await transactionsStore.saveTransaction({
                 transaction: tx,
                 defaultCurrency: userStore.currentUserDefaultCurrency || input.currency || 'USD',
                 isEdit: false,
-                clientSessionId: generateRandomUUID(),
+                clientSessionId,
             });
 
             await Promise.all([
@@ -122,9 +154,14 @@ export function startEzBookkeepingPiniaIntegrationProvider(pinia: Pinia): () => 
                 accountName: chosenAccount.name,
                 categoryName: chosenCategoryName,
                 comment: tx.comment,
+                ...(savedTx?.id ? { transactionId: savedTx.id } : {}),
             };
         },
     };
+}
 
-    return attachEzBookkeepingIntegrationProvider(backend);
+export function startEzBookkeepingPiniaIntegrationProvider(pinia: Pinia): () => void {
+    return attachEzBookkeepingIntegrationProvider(createEzBookkeepingPiniaLedgerBackend(pinia), {
+        ledgerMode: 'personal',
+    });
 }

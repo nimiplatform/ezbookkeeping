@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const NIMI_READY_PREFIX = '__NIMI_EZBOOKKEEPING_READY__=';
@@ -176,6 +176,17 @@ export function buildBackendIni(options: BackendIniOptions): string {
   ].join('\n');
 }
 
+async function atomicWriteFile(targetPath: string, content: string, mode = 0o600): Promise<void> {
+  const tempPath = `${targetPath}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(tempPath, content, { encoding: 'utf8', mode });
+    await rename(tempPath, targetPath);
+  } catch (error) {
+    await rm(tempPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
 async function ensurePersistentSecretKey(ledgerDir: string): Promise<string> {
   const keyPath = path.join(ledgerDir, 'secret.key');
   try {
@@ -187,7 +198,7 @@ async function ensurePersistentSecretKey(ledgerDir: string): Promise<string> {
     // Generate a new per-profile secret key below.
   }
   const generated = randomBytes(32).toString('hex');
-  await writeFile(keyPath, `${generated}\n`, { encoding: 'utf8', mode: 0o600 });
+  await atomicWriteFile(keyPath, `${generated}\n`, 0o600);
   return generated;
 }
 
@@ -236,7 +247,7 @@ export class EzBookkeepingBackend {
       staticRootPath,
       secretKey,
     });
-    await writeFile(iniPath, iniContent, { encoding: 'utf8', mode: 0o600 });
+    await atomicWriteFile(iniPath, iniContent, 0o600);
     this.lifetime.signal.throwIfAborted();
 
     const binaryPath = this.resolveBinaryPath();

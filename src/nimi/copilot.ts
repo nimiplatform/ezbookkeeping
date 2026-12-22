@@ -106,13 +106,13 @@ export function buildTransactionParseMessages(
 ): NimiLocalAppTextMessage[] {
     const accountLines = ledger.accounts.length > 0
         ? ledger.accounts.map((a) => `- ${a.name} (${a.currency}, id=${a.id})`).join('\n')
-        : '- Personal Wallet (USD)';
+        : '- (No accounts available yet)';
 
     const categoryLines = ledger.categories.length > 0
         ? ledger.categories
             .map((c) => `- [${c.type}] ${c.parentName ? `${c.parentName} > ` : ''}${c.name} (id=${c.id})`)
             .join('\n')
-        : '- [expense] Food & Drink > Groceries';
+        : '- (No categories available yet)';
 
     const systemText = [
         'You are the ezBookkeeping AI Bookkeeping Copilot.',

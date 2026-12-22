@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, webContents } from 'electron';
 import { configureNimiElectronAppHostProfile } from '@nimiplatform/kit/shell/electron/host-profile';
 import { EzBookkeepingBackend, shouldProxyToBackend } from './backend.js';
+import { createElectronSessionLifecycle } from './session-lifecycle.js';
 
 declare const __NIMI_ELECTRON_PRODUCTION__: boolean;
 
@@ -48,9 +49,28 @@ const developmentRendererUrl = readDevelopmentRendererUrl();
 const rendererUrl = developmentRendererUrl || productionRendererUrl;
 const allowedRendererUrls = [rendererUrl];
 
-let resettingRenderer = false;
-let quitting = false;
-let backend: EzBookkeepingBackend | undefined;
+const sessionLifecycle = createElectronSessionLifecycle({
+  createBackend: () => new EzBookkeepingBackend(appRoot, app.getPath('userData'), IS_PRODUCTION_BUNDLE),
+  getAllWindows: () => BrowserWindow.getAllWindows(),
+  createMainWindow,
+  clearSessionData: async () => {
+    await Promise.allSettled([
+      session.defaultSession.clearStorageData({
+        storages: [
+          'cookies',
+          'filesystem',
+          'indexdb',
+          'localstorage',
+          'shadercache',
+          'serviceworkers',
+          'cachestorage',
+        ],
+      }),
+      session.defaultSession.clearCache(),
+      session.defaultSession.clearAuthCache(),
+    ]);
+  },
+});
 
 app.setName('ezBookkeeping');
 if (process.platform === 'win32') {
@@ -77,10 +97,7 @@ void app.whenReady().then(async () => {
     app.dock?.setIcon(windowIcon);
   }
 
-  backend = new EzBookkeepingBackend(appRoot, app.getPath('userData'), IS_PRODUCTION_BUNDLE);
-  void backend.waitForPort().catch((error: unknown) => {
-    process.stderr.write(`[ezbookkeeping-backend] ${error instanceof Error ? error.message : String(error)}\n`);
-  });
+  sessionLifecycle.startBackend();
 
   registerNimiElectronAppBridge({
     chromeHost,
@@ -88,7 +105,12 @@ void app.whenReady().then(async () => {
     allowedRendererUrls,
     assetMediaPlatform: { protocol, webRequest: session.defaultSession.webRequest, webContents },
     ipcMain,
-    onSessionInvalidated: resetAccountScopedRenderer,
+    onSessionInvalidated: (cause) => {
+      void sessionLifecycle.handleSessionInvalidated(cause);
+    },
+    onSessionReady: () => {
+      void sessionLifecycle.handleSessionReady();
+    },
   });
 
   const renderer = new URL(rendererUrl);
@@ -103,14 +125,15 @@ void app.whenReady().then(async () => {
       if ((origin && origin !== renderer.origin) || request.headers.get('sec-fetch-site') === 'cross-site') {
         return new Response(null, { status: 403 });
       }
-      if (!backend) {
+      const activeBackend = sessionLifecycle.getBackend();
+      if (!activeBackend) {
         return Response.json(
           { success: false, errorMessage: 'ezBookkeeping local ledger service is not running.' },
           { status: 503 },
         );
       }
       try {
-        return await backend.proxyRequest(url.pathname, url.search, request);
+        return await activeBackend.proxyRequest(url.pathname, url.search, request);
       } catch (error) {
         process.stderr.write(`[ezbookkeeping-proxy] ${error instanceof Error ? error.message : String(error)}\n`);
         return Response.json(
@@ -144,34 +167,14 @@ void app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin' && !resettingRenderer && BrowserWindow.getAllWindows().length === 0) {
+  if (process.platform !== 'darwin' && !sessionLifecycle.isResettingRenderer() && BrowserWindow.getAllWindows().length === 0) {
     app.quit();
   }
 });
 
 app.on('before-quit', () => {
-  quitting = true;
-  backend?.stop();
-  backend = undefined;
+  sessionLifecycle.handleBeforeQuit();
 });
-
-function resetAccountScopedRenderer(): void {
-  const windows = BrowserWindow.getAllWindows();
-  if (quitting || windows.length === 0) {
-    return;
-  }
-  resettingRenderer = true;
-  try {
-    for (const win of windows) {
-      win.destroy();
-    }
-    void createMainWindow().catch((error: unknown) => {
-      process.stderr.write(`[nimi-app-session-reset] ${error instanceof Error ? error.message : String(error)}\n`);
-    });
-  } finally {
-    resettingRenderer = false;
-  }
-}
 
 async function createMainWindow(): Promise<void> {
   const win = new BrowserWindow({
