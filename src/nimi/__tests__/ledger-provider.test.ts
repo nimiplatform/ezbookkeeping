@@ -24,12 +24,14 @@ function createFakeShellElement(): {
     const target = new EventTarget();
     let currentScope: NimiAppScope | null = null;
     let currentSnapshot: NimiAppSessionSnapshot = {
+        webView: null,
+        pendingRevocation: false,
         identity: { status: 'signed-out' },
         runtime: { status: 'disconnected' },
         busy: 'none',
         issue: null,
-        pendingRevocation: false,
-        webView: null,
+        revoked: false,
+        view: null,
     };
 
     const shell = {
@@ -408,7 +410,7 @@ describe('ezBookkeeping Nimi integration.provide ledger provider', () => {
         expect(recordTransaction).not.toHaveBeenCalled();
     });
 
-    it('preserves idempotency across transient disconnect/reconnect and enforces 0.27.0 shell lifecycle (webView === null & revocationLatched)', async () => {
+    it('records an idempotent ledger write once across a Desktop reconnect and stops on revocation', async () => {
         const fakeShell = createFakeShellElement();
         const observedStates: NimiShellLifecycleState[] = [];
         let recordCalls = 0;
@@ -493,6 +495,8 @@ describe('ezBookkeeping Nimi integration.provide ledger provider', () => {
             // 1. Desktop connect: nimi:scope-change + same-tick nimi:state-change with webView === null
             const conn1 = createConnectedScopeWithProvider('connection-1', makeProvider());
             const snap1: NimiAppSessionSnapshot = {
+                webView: null,
+                pendingRevocation: false,
                 identity: {
                     status: 'signed-in',
                     user: { displayName: 'Alice', accountId: 'acct-1' },
@@ -502,8 +506,8 @@ describe('ezBookkeeping Nimi integration.provide ledger provider', () => {
                 runtime: { status: 'connected', scope: conn1.scope },
                 busy: 'none',
                 issue: null,
-                pendingRevocation: false,
-                webView: null,
+                revoked: false,
+                view: { viewKey: conn1.scope.viewKey, scope: conn1.scope },
             };
             fakeShell.setScope(conn1.scope);
             fakeShell.setSnapshot(snap1);
@@ -523,12 +527,14 @@ describe('ezBookkeeping Nimi integration.provide ledger provider', () => {
             // 2. Transient disconnect followed by reconnect replaying the same idempotencyKey
             conn1.controller.abort();
             const transientSnap: NimiAppSessionSnapshot = {
+                webView: null,
+                pendingRevocation: false,
                 identity: snap1.identity,
                 runtime: { status: 'recovering' },
                 busy: 'none',
                 issue: null,
-                pendingRevocation: false,
-                webView: null,
+                revoked: false,
+                view: null,
             };
             fakeShell.setScope(null);
             fakeShell.setSnapshot(transientSnap);
@@ -544,6 +550,7 @@ describe('ezBookkeeping Nimi integration.provide ledger provider', () => {
             const snap2: NimiAppSessionSnapshot = {
                 ...snap1,
                 runtime: { status: 'connected', scope: conn2.scope },
+                view: { viewKey: conn2.scope.viewKey, scope: conn2.scope },
             };
             fakeShell.setScope(conn2.scope);
             fakeShell.setSnapshot(snap2);
@@ -564,12 +571,14 @@ describe('ezBookkeeping Nimi integration.provide ledger provider', () => {
             // 3. Revocation + same-tick non-explicit signed-out MUST preserve revocationLatched
             conn2.controller.abort();
             const nonExplicitSignedOut: NimiAppSessionSnapshot = {
+                webView: null,
+                pendingRevocation: false,
                 identity: { status: 'signed-out' },
                 runtime: { status: 'disconnected' },
                 busy: 'none',
                 issue: null,
-                pendingRevocation: false,
-                webView: null,
+                revoked: true,
+                view: null,
             };
             fakeShell.setScope(null);
             fakeShell.setSnapshot(nonExplicitSignedOut);
@@ -579,12 +588,14 @@ describe('ezBookkeeping Nimi integration.provide ledger provider', () => {
 
             // 4. Explicit signed-out clears revocationLatched
             const explicitSignedOut: NimiAppSessionSnapshot = {
+                webView: null,
+                pendingRevocation: false,
                 identity: { status: 'signed-out' },
                 runtime: { status: 'disconnected', reason: 'signed-out' },
                 busy: 'none',
                 issue: null,
-                pendingRevocation: false,
-                webView: null,
+                revoked: false,
+                view: null,
             };
             fakeShell.setSnapshot(explicitSignedOut);
             fakeShell.dispatch('nimi:state-change', { snapshot: explicitSignedOut });

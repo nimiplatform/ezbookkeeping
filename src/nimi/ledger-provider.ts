@@ -2,7 +2,6 @@ import {
     getNimiShell,
     waitForNimiShell,
     type NimiAppScope,
-    type NimiAppSessionSnapshot,
     type NimiShellElement,
 } from '@nimiplatform/app-shell';
 import {
@@ -11,9 +10,8 @@ import {
     type NimiIntegrationProviderOperation,
 } from '@nimiplatform/sdk/app';
 import {
-    createNimiShellLifecycleTracker,
+    ledgerSessionState,
     type NimiShellLifecycleState,
-    type NimiShellScopeChangeDetail,
 } from './shell-lifecycle.ts';
 
 export const EZBOOKKEEPING_LEDGER_INTEGRATION_ID = 'io.github.nimiplatform.ezbookkeeping.ledger.v1';
@@ -490,7 +488,6 @@ export function attachEzBookkeepingIntegrationProvider(
 
     const idempotencyStore = options.idempotencyStore ?? createLedgerIdempotencyStore();
     const ledgerMode = options.ledgerMode ?? 'personal';
-    const lifecycle = createNimiShellLifecycleTracker();
 
     const stopCurrent = (): void => {
         activeController?.abort();
@@ -543,32 +540,16 @@ export function attachEzBookkeepingIntegrationProvider(
             });
     };
 
-    const readShellSnapshot = (): NimiAppSessionSnapshot | null => {
-        return boundShell?.snapshot ?? null;
-    };
-
-    const onScopeChange = (event: Event): void => {
-        const detail = (event as CustomEvent<NimiShellScopeChangeDetail>).detail;
-        syncWithLifecycle(lifecycle.applyScopeChange(detail, readShellSnapshot()));
-    };
-
-    const onStateChange = (event: Event): void => {
-        const detail = (event as CustomEvent<{ readonly snapshot?: NimiAppSessionSnapshot }>).detail;
-        syncWithLifecycle(lifecycle.applyStateChange(detail?.snapshot ?? readShellSnapshot()));
-    };
-
-    const onRevoked = (event: Event): void => {
-        const detail = (event as CustomEvent<{ readonly reasonCode?: string }>).detail;
-        syncWithLifecycle(lifecycle.applyRevoked(detail?.reasonCode));
+    const sync = (): void => {
+        if (boundShell?.snapshot) syncWithLifecycle(ledgerSessionState(boundShell.snapshot));
     };
 
     const bind = (shell: NimiShellElement): void => {
         if (disposed || boundShell === shell) return;
         boundShell = shell;
-        shell.addEventListener('nimi:scope-change', onScopeChange);
-        shell.addEventListener('nimi:state-change', onStateChange);
-        shell.addEventListener('nimi:revoked', onRevoked);
-        syncWithLifecycle(lifecycle.applyInitial(shell.scope, shell.snapshot));
+        shell.addEventListener('nimi:ready', sync);
+        shell.addEventListener('nimi:state-change', sync);
+        sync();
     };
 
     const immediate = options.shell ?? getNimiShell();
@@ -584,9 +565,8 @@ export function attachEzBookkeepingIntegrationProvider(
         disposed = true;
         stopCurrent();
         if (boundShell) {
-            boundShell.removeEventListener('nimi:scope-change', onScopeChange);
-            boundShell.removeEventListener('nimi:state-change', onStateChange);
-            boundShell.removeEventListener('nimi:revoked', onRevoked);
+            boundShell.removeEventListener('nimi:ready', sync);
+            boundShell.removeEventListener('nimi:state-change', sync);
             boundShell = null;
         }
     };
