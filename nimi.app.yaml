@@ -63,10 +63,10 @@ safety_profile:
     subject_notice: not-applicable
     outputs:
       - modality: text
-        exposure: in-app-only
+        exposure: exportable
         publication_control: not-applicable
         in_product_notice: present
-        export_visible_marking: not-applicable
+        export_visible_marking: absent
         machine_readable_marking: absent
   data_practices:
     publisher_direct_external_network: false
@@ -74,7 +74,7 @@ safety_profile:
     third_party_account: none
     user_content_sharing: none
     commercial_features: []
-    sensitive_data_categories: [financial]
+    sensitive_data_categories: [precise-location, financial]
   high_impact_decision_uses: []
 metadata:
   release_notes: NIMI_RELEASE_NOTES.md
