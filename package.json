@@ -31,7 +31,7 @@
     "serve:dist": "vite preview",
     "lint": "vue-tsc --noEmit && eslint . --fix",
     "test": "vitest run",
-    "test:app": "vitest run src/nimi tests/nimi",
+    "test:app": "corepack pnpm run build:backend && vitest run src/nimi tests/nimi",
     "check": "nimi-app check",
     "sync": "nimi-app sync",
     "pack": "nimi-app pack",
