@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [mayswind/ezbookkeeping](https://github.com/mayswind/ezbookkeeping)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/ezbookkeeping/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # ezBookkeeping
 
 > **Nimi Desktop Adaptation**: Adapted from upstream [mayswind/ezbookkeeping](https://github.com/mayswind/ezbookkeeping) (MIT License, baseline commit `80bd5626cbcb2e596504313fc00eae52e6f1d3ac`) for Nimi (`carriers: [native]`, `app_id: io.github.nimiplatform.ezbookkeeping`). Runs a pure-Go CGO-free SQLite companion binary bound to the Nimi-assigned Electron profile directory with single-user local ledger provisioning and an on-demand Nimi AI Bookkeeping Copilot (`advisor` text slot + optional `ocr` receipt slot).
@@ -122,6 +128,8 @@ You can also build a Docker image. Make sure you have [Docker](https://www.docke
 
 ## Contributing
 We welcome contributions of all kinds.
+
+For the Nimi edition, [report issues to Nimi](https://github.com/nimiplatform/ezbookkeeping/issues). The following channels are for the original project.
 
 If you find a bug, please [submit an issue](https://github.com/mayswind/ezbookkeeping/issues) on GitHub.
 
