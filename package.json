@@ -1,6 +1,6 @@
 {
   "name": "ezbookkeeping",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "private": true,
   "type": "module",
   "description": "Local-first personal bookkeeping app with embedded Go + SQLite ledger and Nimi AI Bookkeeping Copilot",
@@ -75,7 +75,7 @@
   "devDependencies": {
     "@electron/packager": "^20.3.0",
     "@jest/globals": "30.5.2",
-    "@nimiplatform/app-tools": "^0.18.1",
+    "@nimiplatform/app-tools": "^0.18.4",
     "@nimiplatform/nimi-coding": "^0.7.1",
     "@tsconfig/node26": "26.0.1",
     "@types/cbor-js": "0.1.1",
